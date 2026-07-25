@@ -16,7 +16,7 @@ def save_api_key(key_input):
     except Exception as e:
         return "", f"❌ API Key မှားယွင်းနေပါသည်။ (Invalid API Key)\nအသေးစိတ်: {str(e)}"
 
-# ၂။ စာတန်းထိုး ထုတ်ယူမည့် အဓိက လုပ်ဆောင်ချက် (Timing ချိန်ကိုက်ထားသော Version)
+# ၂။ စာတန်းထိုး ထုတ်ယူမည့် အဓိက လုပ်ဆောင်ချက်
 def generate_subtitle(video_file, saved_api_key):
     if not saved_api_key:
         return None, "❌ ကျေးဇူးပြု၍ API Key ကို အရင် Save လုပ်ပေးပါ။", ""
@@ -36,7 +36,6 @@ def generate_subtitle(video_file, saved_api_key):
         video.audio.write_audiofile(audio_file, logger=None)
         video.close()
         
-        # Whisper API ဖြင့် အသံကို စာသားပြောင်းခြင်း (တရုတ်ဘာသာသကား သီးသန့်)
         with open(audio_file, "rb") as file:
             transcription = client.audio.transcriptions.create(
                 file=(audio_file, file.read()),
@@ -59,7 +58,6 @@ def generate_subtitle(video_file, saved_api_key):
             if not text:
                 continue
                 
-            # စာကြောင်းရှည်များပါက အချိန်အလိုက် အတိုလေးများ ခွဲထုတ်ပေးမည့်စနစ် (Natural Splitting)
             total_chars = len(text)
             total_duration = end_s - start_s
             chunk_size = 15 
@@ -110,30 +108,66 @@ def toggle_button(video):
     else:
         return gr.update(interactive=False)
 
+# ၄။ Login စစ်ဆေးမည့် လုပ်ဆောင်ချက်
+def authenticate(username, password):
+    if username == "user" and password == "123123":
+        # Login အောင်မြင်ပါက Login Tab ပိတ်ပြီး Main App Tab ကို ပြမယ်
+        return gr.update(visible=False), gr.update(visible=True), "✅ အောင်မြင်စွာ ဝင်ရောက်ပြီးပါပြီ!"
+    else:
+        return gr.update(visible=True), gr.update(visible=False), "❌ Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။"
+
 # ----------------- Gradio Web Interface တည်ဆောက်ခြင်း -----------------
 with gr.Blocks(title="AI Auto Subtitle Generator") as demo:
     
     saved_key_state = gr.State("")
     
-    gr.Markdown("# 🎥 AI Auto Subtitle Generator (Groq Cloud Ready)")
-    gr.Markdown("အောက်ပါ Box တွင် မိမိ၏ **Groq API Key** နှင့် ဗီဒီယိုဖိုင်ကို ထည့်သွင်း၍ အသုံးပြုနိုင်ပါသည်။")
-    
-    with gr.Row():
-        with gr.Column():
-            gr.Markdown("### အဆင့် (၁) - API Key ထည့်သွင်းရန်")
-            api_key_input = gr.Textbox(label="🔑 မိမိ၏ Groq API Key ထည့်ပါ", type="password", placeholder="gsk_xxxxxxxxxxxxxxxxxxxxxxxxxxx")
-            save_key_btn = gr.Button("💾 Key ကို Save လုပ်မည်")
-            key_status_output = gr.Textbox(label="Key အခြေအနေ (Key Status)", interactive=False)
-            
-            gr.Markdown("<br>### အဆင့် (၂) - ဗီဒီယို ရွေးချယ်ရန်")
-            video_input = gr.Video(label="ဗီဒီယိုဖိုင် ထည့်ပါ (Upload Video)")
-            submit_btn = gr.Button("🚀 စာတန်းထိုး စတင်ထုတ်ယူမည်", variant="primary", interactive=False)
+    # ------------------ LOGIN COLUMN / SECTION ------------------
+    with gr.Column(visible=True) as login_column:
+        gr.Markdown("# 🔐 System Login")
+        gr.Markdown("ကျေးဇူးပြု၍ ဆော့ဖ်ဝဲလ်အသုံးပြုရန် **Username** နှင့် **Password** ထည့်သွင်းပါ။")
         
-        with gr.Column():
-            status_output = gr.Textbox(label="အခြေအနေ (Status)")
-            file_output = gr.File(label="ထွက်လာသော SRT ဖိုင် ဒေါင်းလုဒ်ယူရန်")
-            srt_text_output = gr.Textbox(label="SRT စာသားများ", lines=12)
-            copy_btn = gr.Button("📋 စာသားအားလုံးကို Copy ကူးမည် (Copy All)")
+        with gr.Row():
+            with gr.Column(scale=1):
+                username_input = gr.Textbox(label="Username", placeholder="user လို့ထည့်ပါ")
+                password_input = gr.Textbox(label="Password", type="password", placeholder="123123 လို့ထည့်ပါ")
+                login_btn = gr.Button("🔑 ဝင်မည် (Login)", variant="primary")
+                login_status = gr.Markdown("")
+
+    # ------------------ MAIN APP COLUMN / SECTION ------------------
+    with gr.Column(visible=False) as main_app_column:
+        gr.Markdown("# 🎥 AI Auto Subtitle Generator (Cloud Ready)")
+        gr.Markdown("အောက်ပါ Box တွင် မိမိ၏ **Groq API Key** နှင့် ဗီဒီယိုဖိုင်ကို ထည့်သွင်း၍ အသုံးပြုနိုင်ပါသည်။")
+        
+        with gr.Row():
+            with gr.Column():
+                gr.Markdown("### အဆင့် (၁) - API Key ထည့်သွင်းရန်")
+                api_key_input = gr.Textbox(label="🔑 မိမိ၏ Groq API Key ထည့်ပါ", type="password", placeholder="gsk_xxxxxxxxxxxxxxxxxxxxxxxxxxx")
+                save_key_btn = gr.Button("💾 Key ကို Save လုပ်မည်")
+                key_status_output = gr.Textbox(label="Key အခြေအနေ (Key Status)", interactive=False)
+                
+                gr.Markdown("<br>### အဆင့် (၂) - ဗီဒီယို ရွေးချယ်ရန်")
+                video_input = gr.Video(label="ဗီဒီယိုဖိုင် ထည့်ပါ (Upload Video)")
+                submit_btn = gr.Button("🚀 စာတန်းထိုး စတင်ထုတ်ယူမည်", variant="primary", interactive=False)
+            
+            with gr.Column():
+                status_output = gr.Textbox(label="အခြေအနေ (Status)")
+                file_output = gr.File(label="ထွက်လာသော SRT ဖိုင် ဒေါင်းလုဒ်ယူရန်")
+                srt_text_output = gr.Textbox(label="SRT စာသားများ", lines=12)
+                copy_btn = gr.Button("📋 စာသားအားလုံးကို Copy ကူးမည် (Copy All)")
+                
+    # Event Bindings
+    login_btn.click(
+        fn=authenticate,
+        inputs=[username_input, password_input],
+        outputs=[login_column, main_app_column, login_status]
+    )
+    
+    # Enter ခလုတ်နှိပ်၍ Login ဝင်နိုင်ရန်
+    password_input.submit(
+        fn=authenticate,
+        inputs=[username_input, password_input],
+        outputs=[login_column, main_app_column, login_status]
+    )
             
     save_key_btn.click(
         fn=save_api_key,
@@ -157,6 +191,5 @@ with gr.Blocks(title="AI Auto Subtitle Generator") as demo:
     )
 
 if __name__ == "__main__":
-    # Render နှင့် Local နှစ်ခုစလုံးတွင် အလုပ်လုပ်စေရန် Port ချိတ်ဆက်ခြင်း
     port = int(os.environ.get("PORT", 7860))
     demo.launch(server_name="0.0.0.0", server_port=port)
